@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Restock{% endblock %}
+
+{% block content %}
+<form method="POST">
+    <div class="mb-3">
+        <label>Product</label>
+        <select name="product_id" class="form-control" required>
+            {% for p in products %}
+            <option value="{{ p.product_id }}">
+                {{ p.product_name }} (Stock: {{ p.current_stock }})
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label>Quantity</label>
+        <input type="number" name="quantity" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Mode</label>
+        <select name="mode" class="form-control">
+            <option value="add">Add Stock</option>
+            <option value="set">Set Stock</option>
+        </select>
+    </div>
+
+    <button type="submit" class="btn btn-success">Update Stock</button>
+</form>
+{% endblock %}

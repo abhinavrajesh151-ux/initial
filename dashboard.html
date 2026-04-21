@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block style_content %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- ===================== -->
+    <!-- SALES ANALYTICS -->
+    <!-- ===================== -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <h3 class="fw-bold text-primary">Sales Analytics</h3>
+            <hr>
+        </div>
+    </div>
+
+    <!-- Sales & Stock -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="salesStock"></div>
+        </div>
+    </div>
+
+    <!-- Category Sales -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="catSalesChart"></div>
+        </div>
+    </div>
+
+    <!-- Pie Charts -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div id="topProductsChart"></div>
+        </div>
+        <div class="col-md-6">
+            <div id="topCategoriesChart"></div>
+        </div>
+    </div>
+
+    <!-- ===================== -->
+    <!--  PRODUCT PERFORMANCE -->
+    <!-- ===================== -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <h3 class="fw-bold text-success">Product Performance</h3>
+            <hr>
+        </div>
+    </div>
+
+    <!-- Revenue -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="revenueChart"></div>
+        </div>
+    </div>
+
+    <!-- Slow Moving -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="slowChart"></div>
+        </div>
+    </div>
+
+    <!-- Peak Hours -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="peakChart"></div>
+        </div>
+    </div>
+
+    <!-- ===================== -->
+    <!--  INVENTORY ANALYSIS -->
+    <!-- ===================== -->
+    <!-- <div class="row mb-3">
+        <div class="col-12">
+            <h3 class="fw-bold text-danger">Inventory Analysis</h3>
+            <hr>
+        </div>
+    </div> -->
+
+    <!-- Stock Per Day -->
+    <!-- <div class="row mb-4">
+        <div class="col-md-6">
+            <div id="stockDayChart"></div>
+        </div>
+
+        <div class="col-md-6">
+            <div id="lowStockChart"></div>
+        </div>
+    </div> -->
+
+    <!-- Out of Stock -->
+    <!-- <div class="row mb-4">
+        <div class="col-12">
+            <div id="outStockChart"></div>
+        </div>
+    </div> -->
+
+</div>
+
+<script>
+    Plotly.newPlot("salesStock", {{ sales_stock_json | safe }});
+    Plotly.newPlot("catSalesChart", {{ cat_sales_json | safe }});
+    Plotly.newPlot("topProductsChart", {{ products_json | safe }});
+    Plotly.newPlot("topCategoriesChart", {{ categories_json | safe }});
+    Plotly.newPlot("revenueChart", {{ revenue_json | safe }});
+    Plotly.newPlot("slowChart", {{ slow_json | safe }});
+    /*Plotly.newPlot("stockDayChart", {{ stock_day_json | safe }});
+    Plotly.newPlot("lowStockChart", {{ low_stock_json | safe }});
+    Plotly.newPlot("outStockChart", {{ out_stock_json | safe }});*/
+    Plotly.newPlot("peakChart", {{ peak_json | safe }});
+</script>
+{% endblock %}
+
+{% block scripts %}
+{% endblock %}

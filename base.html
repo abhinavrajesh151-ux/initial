@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS System - {% block title %}{% endblock %}</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+        integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous">
+
+
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-3.4.0.min.js" charset="utf-8"></script>
+
+    <style>
+        .nav-link.active {
+            background: rgba(0, 123, 255, 0.1);
+            border-radius: 8px;
+        }
+    </style>
+    {% block style_content %}
+    {% endblock %}
+</head>
+
+<body>
+
+    <div class="d-flex" style="min-height: 100vh; background: #f5f7fb;">
+
+        <!-- Sidebar -->
+        {% if not is_login %}
+        <div class="bg-white border-end px-3 pt-4 position-fixed h-100"
+            style="width: 250px; top: 0; left: 0; overflow-y: auto;">
+            <h4 class="fw-bold mb-4">POS System</h4>
+            <ul class="nav flex-column">
+
+                {% if role == "Manager" %}
+                <li class="nav-item mb-2">
+                    <a class="nav-link {% if d_active %}active{% endif %} d-flex align-items-center" href="/">
+                        <i class="bi bi-house-door me-2"></i> Dashboard
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if role == "Manager" %}
+                <li class="nav-item mb-2">
+                    <a class="nav-link {% if p_active %}active{% endif %} d-flex align-items-center" href="/products">
+                        <i class="bi bi-box me-2"></i> Products
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if role == "Manager" %}
+                <li class="nav-item mb-2">
+                    <a class="nav-link {% if r_active %}active{% endif %} d-flex align-items-center" href="/restock">
+                        <i class="bi bi-arrow-repeat me-2"></i> Restock
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if role == "Cashier" %}
+                <li class="nav-item mb-2">
+                    <a class="nav-link {% if b_active %}active{% endif %} d-flex align-items-center" href="/billing">
+                        <i class="bi bi-receipt me-2"></i> Billing
+                    </a>
+                </li>
+                {% endif %}
+
+                <br>
+
+                <li class="nav-item mb-2">
+                    <form action="/logout" method="POST" class="nav-link d-flex align-items-center">
+                        <button type="submit" class="nav-link text-danger btn btn-link p-0 m-0">
+                            <i class="bi bi-box-arrow-left me-2"></i> Logout
+                        </button>
+                    </form>
+                </li>
+
+            </ul>
+
+        </div>
+        {% endif %}
+
+        <!-- Main Content -->
+        <div class="flex-grow-1 px-4" style="{% if not is_login %}margin-left: 250px;{% endif %}">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+        crossorigin="anonymous"></script>
+
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

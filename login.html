@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block style_content %}
+<style>
+    body {
+        background: linear-gradient(135deg, #f0f4f8, #d9e2ec);
+        min-height: 100vh;
+    }
+
+    .login-card {
+        max-width: 420px;
+        width: 100%;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+        padding: 30px 25px;
+        background-color: #ffffff;
+    }
+
+    .login-tabs .nav-link {
+        border-radius: 8px;
+        font-weight: 500;
+        color: #6c757d;
+        transition: all 0.3s;
+    }
+
+    .login-tabs .nav-link:hover {
+        background-color: #e9ecef;
+        color: #495057;
+    }
+
+    /* Cashier active */
+    .login-tabs .cashier-tab.active {
+        background-color: #0d6efd;
+        color: white;
+    }
+
+    /* Manager active */
+    .login-tabs .manager-tab.active {
+        background-color: #198754;
+        color: white;
+    }
+
+    .input-group-text {
+        background-color: #f8f9fa;
+        border-radius: 0.375rem;
+        border-right: 0;
+    }
+
+    .form-control {
+        border-left: 0;
+        border-radius: 0.375rem;
+    }
+
+    .toggle-password-btn {
+        border-left: 0;
+        border-radius: 0.375rem;
+        background-color: #f8f9fa;
+    }
+
+    .login-card h3 {
+        font-weight: 600;
+    }
+
+    .login-card p {
+        color: #6c757d;
+    }
+
+    .btn-login {
+        font-weight: 500;
+        border-radius: 0.5rem;
+        padding: 0.6rem;
+    }
+
+    .alert {
+        border-radius: 0.5rem;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-center align-items-center" style="min-height: 100vh;">
+
+    <div class="login-card">
+
+        <h3 class="text-center mb-2">POS System</h3>
+        <p class="text-center mb-4">Securely access your account</p>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        {% if category == 'error' %}{% set category = 'danger' %}{% endif %}
+        <div class="alert alert-{{ category }} py-2 text-center">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- Tabs -->
+        <ul class="nav nav-pills nav-fill mb-4 login-tabs">
+            <li class="nav-item">
+                <button class="nav-link active cashier-tab" data-bs-toggle="tab" data-bs-target="#cashierLogin">
+                    <i class="bi bi-person me-1"></i> Cashier
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link manager-tab" data-bs-toggle="tab" data-bs-target="#managerLogin">
+                    <i class="bi bi-person-badge me-1"></i> Manager
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+
+            <!-- Cashier Login -->
+            <div class="tab-pane fade show active" id="cashierLogin">
+                <form method="POST" action="/login">
+                    <input type="hidden" name="role" value="Cashier">
+
+                    <!-- Password -->
+                    <div class="mb-3">
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="bi bi-lock-fill"></i>
+                            </span>
+                            <input type="password" id="password1" name="password" class="form-control"
+                                placeholder="Enter your password" required>
+                            <button class="btn toggle-password-btn" type="button" id="togglePassword1">
+                                <i class="bi bi-eye-fill" id="toggleIcon1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mt-3">
+                        <button class="btn btn-primary btn-login btn-lg">Login as Cashier</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Manager Login -->
+            <div class="tab-pane fade" id="managerLogin">
+                <form method="POST" action="/login">
+                    <input type="hidden" name="role" value="Manager">
+
+                    <!-- Password -->
+                    <div class="mb-3">
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="bi bi-lock-fill"></i>
+                            </span>
+                            <input type="password" id="password2" name="password" class="form-control"
+                                placeholder="Enter your password" required>
+                            <button class="btn toggle-password-btn" type="button" id="togglePassword2">
+                                <i class="bi bi-eye-fill" id="toggleIcon2"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mt-3">
+                        <button class="btn btn-success btn-login btn-lg">Login as Manager</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Toggle password visibility
+    document.getElementById("togglePassword1").addEventListener("click", function () {
+        const pwd = document.getElementById("password1");
+        const icon = document.getElementById("toggleIcon1");
+        if (pwd.type === "password") {
+            pwd.type = "text"; icon.classList.replace("bi-eye-fill", "bi-eye-slash-fill");
+        } else {
+            pwd.type = "password"; icon.classList.replace("bi-eye-slash-fill", "bi-eye-fill");
+        }
+    });
+
+    document.getElementById("togglePassword2").addEventListener("click", function () {
+        const pwd = document.getElementById("password2");
+        const icon = document.getElementById("toggleIcon2");
+        if (pwd.type === "password") {
+            pwd.type = "text"; icon.classList.replace("bi-eye-fill", "bi-eye-slash-fill");
+        } else {
+            pwd.type = "password"; icon.classList.replace("bi-eye-slash-fill", "bi-eye-fill");
+        }
+    });
+</script>
+{% endblock %}

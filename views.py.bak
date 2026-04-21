@@ -1,0 +1,392 @@
+from flask import Blueprint, render_template, request, flash, redirect, url_for, jsonify
+from flask_login import login_required, current_user
+import plotly
+import plotly.graph_objs as go
+import plotly.io as pio
+import pandas as pd
+import numpy as np
+import json
+
+from sklearn.linear_model import LinearRegression
+
+from . import db
+from .models import Product, Sale, Inventory, Bill
+from datetime import date
+from .script import role_required
+
+pio.templates.default = "xgridoff"
+
+views = Blueprint("views", __name__)
+
+
+@views.route("/")
+@login_required
+@role_required("Manager")
+def dashboard():
+    # -------------------------------
+    # LOAD DATA
+    # -------------------------------
+    sales_df = pd.read_sql("SELECT * FROM sales", db.engine)
+    products_df = pd.read_sql("SELECT * FROM products", db.engine)
+    inventory_df = pd.read_sql("SELECT * FROM inventory", db.engine)
+
+    # Merge sales + products
+    df = sales_df.merge(products_df, on="product_id")
+
+    # Convert date
+    df["date"] = pd.to_datetime(df["date_time"]).dt.date
+
+    # -------------------------------
+    # DAILY SALES
+    # -------------------------------
+    daily_sales = df.groupby("date")["stock_purchased"].sum().sort_index()
+
+    # -------------------------------
+    # LINEAR REGRESSION MODEL
+    # -------------------------------
+    if len(daily_sales) > 2:  # ensure enough data
+        X = np.array([d.toordinal() for d in daily_sales.index]).reshape(-1, 1)
+        y = daily_sales.values
+
+        model = LinearRegression()
+        model.fit(X, y)
+
+        # Predict next 7 days
+        future_days = 7
+        last_date = daily_sales.index[-1]
+
+        future_dates = [
+            last_date + pd.Timedelta(days=i) for i in range(1, future_days + 1)
+        ]
+
+        X_future = np.array([d.toordinal() for d in future_dates]).reshape(-1, 1)
+        y_pred = model.predict(X_future)
+    else:
+        future_dates = []
+        y_pred = []
+
+    # -------------------------------
+    # STOCK DATA
+    # -------------------------------
+    daily_stock = inventory_df.groupby("date")["opening_stock"].sum().sort_index()
+
+    # -------------------------------
+    # SALES vs STOCK GRAPH
+    # -------------------------------
+    sales_stock_fig = go.Figure()
+    sales_stock_fig.add_trace(
+        go.Bar(x=daily_stock.index.astype(str), y=daily_stock.values, name="Stock Left")
+    )
+    sales_stock_fig.add_trace(
+        go.Scatter(
+            x=daily_sales.index.astype(str),
+            y=daily_sales.values,
+            name="Actual Sales",
+            mode="lines+markers",
+        )
+    )
+    if len(future_dates) > 0:
+        sales_stock_fig.add_trace(
+            go.Scatter(
+                x=[d.strftime("%Y-%m-%d") for d in future_dates],
+                y=y_pred,
+                name="Predicted Sales",
+                mode="lines+markers",
+                line=dict(color="red", dash="dash"),
+            )
+        )
+    sales_stock_fig.update_layout(title="Sales vs Stock (with Prediction)")
+
+    # -------------------------------
+    # CATEGORY SALES
+    # -------------------------------
+    cat_sales = (
+        df.groupby(["date", "category"])["stock_purchased"].sum().unstack().fillna(0)
+    )
+    cat_sales_fig = go.Figure()
+    for category in cat_sales.columns:
+        cat_sales_fig.add_trace(
+            go.Bar(x=cat_sales.index.astype(str), y=cat_sales[category], name=category)
+        )
+    cat_sales_fig.update_layout(barmode="stack", title="Category Sales")
+
+    # -------------------------------
+    # TOP PRODUCTS (Pie)
+    # -------------------------------
+    top_products = (
+        df.groupby("product_name")["stock_purchased"]
+        .sum()
+        .sort_values(ascending=False)
+        .head(10)
+    )
+    products_fig = go.Figure(
+        data=[go.Pie(labels=top_products.index, values=top_products.values)]
+    )
+    products_fig.update_layout(title="Top Saled Products")
+
+    # -------------------------------
+    # TOP CATEGORIES (Pie)
+    # -------------------------------
+    top_categories = df.groupby("category")["stock_purchased"].sum()
+    categories_fig = go.Figure(
+        data=[go.Pie(labels=top_categories.index, values=top_categories.values)]
+    )
+    categories_fig.update_layout(title="Top saled Categories")
+
+    # -------------------------------
+    # REVENUE
+    # -------------------------------
+    df["revenue"] = df["stock_purchased"] * df["price"]
+    revenue = df.groupby("product_name")["revenue"].sum()
+    revenue_fig = go.Figure(data=[go.Bar(x=revenue.index, y=revenue.values)])
+    revenue_fig.update_layout(title="Revenue by Product")
+
+    # -------------------------------
+    # PEAK HOURS
+    # -------------------------------
+    df["hour"] = pd.to_datetime(df["date_time"]).dt.hour
+    peak = df.groupby("hour")["stock_purchased"].sum()
+    peak_fig = go.Figure(data=[go.Bar(x=peak.index, y=peak.values)])
+    peak_fig.update_layout(title="Peak Sales Hours")
+
+    # -------------------------------
+    # SLOW MOVING PRODUCTS
+    # -------------------------------
+    slow_products = (
+        df.groupby("product_name")["stock_purchased"].sum().sort_values().head(10)
+    )
+    slow_fig = go.Figure(data=[go.Bar(x=slow_products.index, y=slow_products.values)])
+    slow_fig.update_layout(title="Slow Moving Products")
+
+    # -------------------------------
+    # JSON DUMPS
+    # -------------------------------
+    sales_stock_json = json.dumps(sales_stock_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    cat_sales_json = json.dumps(cat_sales_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    products_json = json.dumps(products_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    categories_json = json.dumps(categories_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    revenue_json = json.dumps(revenue_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    peak_json = json.dumps(peak_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    slow_json = json.dumps(slow_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    # stock_day_json = json.dumps(stock_day_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    # low_stock_json = json.dumps(low_stock_fig, cls=plotly.utils.PlotlyJSONEncoder)
+    # out_stock_json = json.dumps(out_stock_fig, cls=plotly.utils.PlotlyJSONEncoder)
+
+    
+    # TODO: in each day if any inventory is not exists for each product then add the inventory data here
+    # like inventory.date = today, inventory.opening_stock=product.current_stock, inventory.stock_left=product.current_stock (since it is starting out)
+
+    # -------------------------------
+    # ENSURE INVENTORY EXISTS FOR TODAY
+    # -------------------------------
+    today = date.today()
+
+    products = Product.query.all()
+
+    for product in products:
+        inv = Inventory.query.filter_by(
+            product_id=product.product_id, date=today
+        ).first()
+
+        if not inv:
+            new_inventory = Inventory(
+                product_id=product.product_id,
+                date=today,
+                opening_stock=product.current_stock,
+                stock_left=product.current_stock,
+            )
+            db.session.add(new_inventory)
+
+            db.session.commit()
+
+    # -------------------------------
+    # RENDER
+    # -------------------------------
+    return render_template(
+        "dashboard.html",
+        sales_stock_json=sales_stock_json,
+        cat_sales_json=cat_sales_json,
+        products_json=products_json,
+        categories_json=categories_json,
+        revenue_json=revenue_json,
+        peak_json=peak_json,
+        slow_json=slow_json,
+        # stock_day_json=stock_day_json,
+        # low_stock_json=low_stock_json,
+        # out_stock_json=out_stock_json,
+        d_active=True,
+        role=current_user.role,
+    )
+
+
+@views.route("/products", methods=["GET", "POST"])
+@login_required
+@role_required("Manager")
+def products():
+    if request.method == "POST":
+        name = request.form.get("name")
+        category = request.form.get("category")
+        price = request.form.get("price")
+        stock = request.form.get("stock")
+
+        new_product = Product(
+            product_name=name,
+            category=category,
+            price=price,
+            current_stock=stock,
+        )
+
+        db.session.add(new_product)
+        db.session.commit()
+
+        return redirect(url_for("views.products"))
+
+    search = request.args.get("search")
+
+    if search:
+        products = Product.query.filter(Product.product_name.ilike(f"%{search}%")).all()
+    else:
+        products = Product.query.all()
+
+    return render_template(
+        "products.html",
+        products=products,
+        search=search,
+        p_active=True,
+        role=current_user.role,
+    )
+
+
+@views.route("/search-products")
+@login_required
+@role_required("Manager")
+def search_products():
+    query = request.args.get("q", "")
+
+    products = Product.query.filter(Product.product_name.ilike(f"%{query}%")).all()
+
+    data = []
+    for p in products:
+        data.append(
+            {
+                "id": p.product_id,
+                "name": p.product_name,
+                "category": p.category,
+                "price": float(p.price),
+                "stock": p.current_stock,
+            }
+        )
+
+    return jsonify(data)
+
+
+@views.route("/delete-product/<int:id>")
+@login_required
+@role_required("Manager")
+def delete_product(id):
+    product = Product.query.get_or_404(id)
+
+    db.session.delete(product)
+    db.session.commit()
+
+    flash("Product deleted!", "danger")
+    return redirect(url_for("views.products"))
+
+
+@views.route("/search-billing")
+@login_required
+@role_required("Cashier")
+def search_billing():
+    query = request.args.get("q", "")
+    products = Product.query.filter(Product.product_name.ilike(f"%{query}%")).all()
+
+    data = []
+    for p in products:
+        data.append(
+            {
+                "id": p.product_id,
+                "name": p.product_name,
+                "price": float(p.price),
+                "stock": p.current_stock,
+            }
+        )
+    return jsonify(data)
+
+
+# Billing page
+@views.route("/billing", methods=["GET", "POST"])
+@login_required
+@role_required("Cashier")
+def billing():
+    if request.method == "POST":
+        items = request.json.get("items")
+        total_amount = 0
+        bill_items = []
+        today = date.today()
+
+        print(f'{items=}')
+
+        # for item in items:
+        #     product = Product.query.get(item["product_id"])
+        #     qty = int(item["quantity"])
+
+        #     if qty > product.current_stock:
+        #         return jsonify({"status": "error", "msg": "Insufficient stock"}), 400
+
+        #     # Save sale
+        #     sale = Sale(product_id=product.product_id, stock_purchased=qty)
+        #     db.session.add(sale)
+        #     db.session.commit()
+
+        #     # Update inventory
+        #     inv = Inventory.query.filter_by(
+        #         product_id=product.product_id, date=today
+        #     ).first()
+
+        #     if inv:
+        #         inv.stock_left -= qty
+        #         print(f'{inv.stock_left=}')
+        #     else:
+        #         inv = Inventory(
+        #             product_id=product.product_id,
+        #             date=today,
+        #             opening_stock=product.current_stock,
+        #             stock_left=product.current_stock - qty,
+        #         )
+        #         db.session.add(inv)
+        #         db.session.commit()
+
+        #     # Update product stock
+        #     product.current_stock -= qty
+
+        #     amount = qty * float(product.price)
+        #     total_amount += amount
+
+        #     bill_items.append(
+        #         {
+        #             "name": product.product_name,
+        #             "qty": qty,
+        #             "price": float(product.price),
+        #             "amount": amount,
+        #         }
+        #     )
+
+
+
+        bill = Bill(
+            bill_date=today,
+            total_amount=total_amount
+        )
+
+        db.session.add(bill)
+        db.session.commit()
+
+
+        return jsonify(
+            {"status": "success", "bill_items": bill_items, "total": total_amount}
+        )
+
+    products = Product.query.order_by(Product.product_name).all()
+    return render_template(
+        "billing.html", products=products, b_active=True, role=current_user.role
+    )

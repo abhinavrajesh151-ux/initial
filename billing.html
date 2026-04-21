@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Billing{% endblock %}
+
+{% block style_content %}
+<style>
+    .product-item {
+        border-radius: 8px;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+    .product-item:hover {
+        background-color: #f8f9fa;
+    }
+    .product-stock {
+        font-size: 0.85rem;
+        color: #6c757d;
+    }
+    #cartTable input {
+        width: 70px;
+        text-align: center;
+    }
+    #checkoutSection {
+        position: sticky;
+        bottom: 0;
+        background: #fff;
+        padding: 10px 0;
+        box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+        z-index: 10;
+    }
+    #checkoutBtn {
+        width: 100%;
+        font-weight: 600;
+    }
+    .total-display {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: #198754;
+    }
+    .modal-body table th, .modal-body table td {
+        text-align: center;
+    }
+    @media (max-width: 767px) {
+        #checkoutSection {
+            position: static;
+            box-shadow: none;
+            margin-top: 10px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h3 class="text-primary mb-3">Billing</h3>
+    <div class="row">
+
+        <!-- LEFT SIDE: Search + Product List -->
+        <div class="col-md-6 mb-3">
+            <input type="text" id="productSearch" class="form-control mb-3" placeholder="Search product...">
+
+            <div id="productList" class="list-group" style="max-height: 70vh; overflow-y: auto;">
+                {% for p in products %}
+                <div class="list-group-item d-flex justify-content-between align-items-center product-item">
+                    <div>
+                        <strong>{{ p.product_name }}</strong><br>
+                        ₹{{ p.price }} <span class="product-stock">| Stock: {{ p.current_stock }}</span>
+                    </div>
+                    <button class="btn btn-sm btn-success"
+                        onclick="addToCart({{ p.product_id }}, '{{ p.product_name }}', {{ p.price }}, {{ p.current_stock }})">Add</button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- RIGHT SIDE: Cart Table -->
+        <div class="col-md-6 d-flex flex-column">
+            <div style="overflow-y: auto; max-height: 70vh;">
+                <table class="table table-bordered table-striped" id="cartTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Product</th>
+                            <th>Price</th>
+                            <th>Qty</th>
+                            <th>Amount</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div id="checkoutSection">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="total-display">Total: ₹<span id="totalAmount">0.00</span></span>
+                </div>
+                <button class="btn btn-success btn-lg" id="checkoutBtn">Checkout</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bill Summary Modal -->
+    <div class="modal fade" id="billModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Bill Summary</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="billBody"></div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cart = [];
+
+// Add product to cart
+function addToCart(id, name, price, stock) {
+    let existing = cart.find(i => i.product_id === id);
+    if (existing) {
+        if (existing.quantity < stock) existing.quantity++;
+    } else {
+        cart.unshift({ product_id: id, name, price, stock, quantity: 1 });
+    }
+    updateCart();
+}
+
+// Update cart table
+function updateCart() {
+    let tbody = document.querySelector("#cartTable tbody");
+    tbody.innerHTML = "";
+    let total = 0;
+
+    cart.forEach((item, index) => {
+        let amount = item.price * item.quantity;
+        total += amount;
+        let tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${item.name}</td>
+            <td>${item.price}</td>
+            <td><input type="number" min="1" max="${item.stock}" value="${item.quantity}" onchange="changeQty(${index}, this.value)"></td>
+            <td>${amount.toFixed(2)}</td>
+            <td><button class="btn btn-sm btn-danger" onclick="removeItem(${index})">Remove</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    document.getElementById("totalAmount").textContent = total.toFixed(2);
+}
+
+// Change quantity
+function changeQty(index, val) {
+    let item = cart[index];
+    val = parseInt(val);
+    if (val > item.stock) val = item.stock;
+    if (val < 1) val = 1;
+    cart[index].quantity = val;
+    updateCart();
+}
+
+// Remove item
+function removeItem(index) {
+    cart.splice(index, 1);
+    updateCart();
+}
+
+// Live AJAX search
+document.getElementById("productSearch").addEventListener("keyup", function () {
+    let query = this.value;
+
+    fetch(`/search-billing?q=${query}`)
+        .then(res => res.json())
+        .then(data => {
+            let productList = document.getElementById("productList");
+            productList.innerHTML = "";
+
+            data.forEach(p => {
+                let div = document.createElement("div");
+                div.className = "list-group-item d-flex justify-content-between align-items-center product-item";
+                div.innerHTML = `
+                    <div>
+                        <strong>${p.name}</strong><br>
+                        $${p.price} <span class="product-stock">| Stock: ${p.stock}</span>
+                    </div>
+                    <button class="btn btn-sm btn-success" onclick="addToCart(${p.id}, '${p.name}', ${p.price}, ${p.stock})">Add</button>
+                `;
+                productList.appendChild(div);
+            });
+        });
+});
+
+// Checkout
+document.getElementById("checkoutBtn").addEventListener("click", () => {
+    if (cart.length === 0) return alert("Cart is empty!");
+
+    fetch("/billing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === "error") return alert(data.msg);
+
+        // Show bill summary
+        let billHtml = "<table class='table table-bordered text-center'><tr><th>Product</th><th>Qty</th><th>Price</th><th>Amount</th></tr>";
+        data.bill_items.forEach(i => {
+            billHtml += `<tr><td>${i.name}</td><td>${i.qty}</td><td>${i.price}</td><td>${i.amount.toFixed(2)}</td></tr>`;
+        });
+        billHtml += `<tr><td colspan='3' class='text-end'><strong>Total</strong></td><td>${data.total.toFixed(2)}</td></tr></table>`;
+        document.getElementById("billBody").innerHTML = billHtml;
+
+        // Clear cart
+        cart = [];
+        updateCart();
+
+        // Show modal
+        new bootstrap.Modal(document.getElementById("billModal")).show();
+    });
+});
+</script>
+{% endblock %}
